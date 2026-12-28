@@ -1,0 +1,8 @@
+# micecage's own account and the group of accounts that may call it
+# (docs/phase-2.md): /etc/sysusers.d/micecage.conf
+u micecage - "micecage: agents use secrets without reading them" /var/lib/micecage /usr/sbin/nologin
+g micecage-callers -
+# micecage reads its own last anchor in the journal at start (a store or
+# log put back while it was stopped is refused): the system journal is
+# readable for systemd-journal's members.
+m micecage systemd-journal

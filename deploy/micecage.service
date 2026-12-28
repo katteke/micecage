@@ -1,0 +1,63 @@
+# micecage under its own account (docs/phase-2.md). A draft for phase 2,
+# installed by the person's root step; not used before phase 1 is reviewed.
+[Unit]
+Description=micecage: agents use secrets without reading them
+Documentation=file:///usr/local/share/doc/micecage/README.md
+
+[Service]
+Type=simple
+User=micecage
+# The primary group is the callers' group: the socket micecage makes
+# (0660) and its folder (0750) are theirs to reach; the store stays 0700,
+# the broker's own. With Group=micecage no caller could reach the socket.
+Group=micecage-callers
+ExecStart=/usr/local/lib/micecage/micecage --store /var/lib/micecage --socket /run/micecage/micecage.sock serve --owner OWNER
+Restart=on-failure
+RestartSec=2s
+# SIGUSR1 locks micecage and wipes its key without the socket (root or
+# systemd): systemctl kill --kill-whom=main -s USR1 micecage
+# The anchors micecage writes to the journal (and reads back at start, as a
+# member of systemd-journal: micecage.sysusers) are never dropped by
+# journald's rate limit; micecage paces them itself (one a second at most).
+LogRateLimitIntervalSec=0
+StateDirectory=micecage
+StateDirectoryMode=0700
+RuntimeDirectory=micecage
+RuntimeDirectoryMode=0750
+UMask=0077
+# micecage locks all its memory against swap (mlockall), keys and the
+# copies Go makes that it cannot wipe; it refuses to start otherwise. The
+# lock also counts Go's reservation of address space (about 1.3 GB at
+# start, nothing in it used), so the limit is infinity; MemoryMax bounds
+# what is used, and micecage keeps its collector below it (512 MiB).
+LimitMEMLOCK=infinity
+MemoryMax=1G
+LimitCORE=0
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# http uses go out; DNS and https only. Narrow further per fleet if wanted.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target
